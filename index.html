@@ -4,104 +4,926 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#EEF1F3">
+<meta name="claude:search" content="Gym-Tracker zum Eintragen von Sätzen, Gewicht und Wiederholungen. Zeigt den Fortschritt pro Übung, das Volumen pro Muskelgruppe und Körpermaße (links und rechts getrennt) als Diagramme mit Prozent-Veränderung. Ähnlich wie ein Trainingstagebuch.">
 <title>Gym-Tracker</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap">
+
 <style>
+/* ============ Farben und Designs ============ */
 :root{--bg:#EEF1F3;--card:#fff;--ink:#15202B;--mute:#5C6B78;--line:#D8DEE3;--acc:#1B4DFF;--accink:#fff;--hot:#D9480F;--good:#16834A;box-sizing:border-box}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0F1419;--card:#182029;--ink:#E8EDF1;--mute:#93A1AD;--line:#2A3540;--acc:#7C97FF;--accink:#0F1419;--hot:#FF8A4C;--good:#55C98A}}
 :root[data-theme="dark"]{--bg:#0F1419;--card:#182029;--ink:#E8EDF1;--mute:#93A1AD;--line:#2A3540;--acc:#7C97FF;--accink:#0F1419;--hot:#FF8A4C;--good:#55C98A}
 :root[data-theme="midnight"]{--bg:#10172A;--card:#19243D;--ink:#EDF2FF;--mute:#A5B2CE;--line:#30405F;--acc:#8AA7FF;--accink:#10172A;--hot:#FFAA78;--good:#67D6A0}
 :root[data-theme="forest"]{--bg:#EAF1EC;--card:#FFFFFF;--ink:#183126;--mute:#61766A;--line:#CFDDD3;--acc:#237A50;--accink:#FFFFFF;--hot:#B65A35;--good:#237A50}
-*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+
+/* ============ Grundlayout ============ */
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 Barlow,system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:560px;margin:0 auto;padding:16px 14px calc(100px + env(safe-area-inset-bottom,0px))}
+main{max-width:560px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top,0px)) 14px calc(100px + env(safe-area-inset-bottom,0px))}
 h1,h2,.num{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;letter-spacing:.01em}
-h1{font-size:34px;margin:6px 0 14px}h2{font-size:22px;margin:0 0 8px}
+h1{font-size:34px;margin:6px 0 14px}
+h2{font-size:22px;margin:0 0 8px}
+.section-title{margin:18px 0 8px}
+.muted{color:var(--mute)}
+
+/* ============ Karten und Formulare ============ */
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
 label{display:block;font-size:14px;color:var(--mute);margin-bottom:10px}
 input,select{display:block;width:100%;margin-top:4px;padding:11px 12px;font:600 17px Barlow,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px}
 input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.measure-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.measure-grid label{margin-bottom:8px}
+.measure-pair{grid-column:1 / -1;display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+summary{cursor:pointer;font-weight:600}
+
+/* ============ Buttons ============ */
 .btn{width:100%;padding:14px;border:0;border-radius:12px;background:var(--acc);color:var(--accink);font:700 20px "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.02em;cursor:pointer}
 .ghost{background:none;border:1px solid var(--line);color:var(--ink);padding:10px 14px;border-radius:10px;font:600 15px Barlow,sans-serif;cursor:pointer;width:100%}
-.hint{margin:0 0 10px;color:var(--mute);font-size:14px}.pb{color:var(--hot);font-weight:600}
-.set{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.set:first-of-type{border-top:0}.set b{font-weight:600}.set small{color:var(--mute)}
+.danger{border-color:var(--hot);color:var(--hot)}
 .x{background:none;border:0;color:var(--mute);font-size:22px;line-height:1;padding:4px 10px;cursor:pointer}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;min-width:0}.stat .num{font-size:28px;line-height:1;overflow-wrap:anywhere}.stat span{font-size:13px;color:var(--mute)}
-.seg{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}.seg button{flex:1;padding:9px 6px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Barlow,sans-serif;cursor:pointer}.seg button[aria-pressed="true"]{background:var(--acc);color:var(--accink);border-color:var(--acc)}
-.bar{display:grid;grid-template-columns:86px 1fr 70px;align-items:center;gap:8px;margin:9px 0;font-size:15px}.bar i{display:block;height:16px;border-radius:4px;background:var(--acc);min-width:2px}.bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
-.empty{color:var(--mute);margin:8px 0}svg{width:100%;height:auto;display:block}.g{stroke:var(--line);stroke-width:1}.t{fill:var(--mute);font:12px Barlow,sans-serif}.l1{fill:none;stroke:var(--acc);stroke-width:2.5}.l2{fill:none;stroke:var(--hot);stroke-width:2;stroke-dasharray:5 4}.d1{fill:var(--acc)}.d2{fill:var(--hot)}
-.key{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:6px}nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));z-index:5}
-nav button{flex:1;background:none;border:0;padding:10px 4px;font:700 18px "Barlow Condensed","Arial Narrow",sans-serif;color:var(--mute);border-radius:10px;cursor:pointer}nav button[aria-current="page"]{color:var(--acc);background:var(--bg)}
-summary{cursor:pointer;font-weight:600}.warn{background:var(--card);border:1px solid var(--hot);border-radius:10px;padding:10px;margin-bottom:12px;font-size:14px}.section-title{margin:18px 0 8px}.theme-fab{position:fixed;z-index:20;top:12px;right:max(14px,calc((100vw - 560px)/2 + 14px));width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;box-shadow:0 2px 10px #00000018;cursor:pointer}.theme-menu{position:fixed;z-index:19;top:62px;right:max(14px,calc((100vw - 560px)/2 + 14px));width:min(230px,calc(100vw - 28px));padding:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 28px #00000020}.theme-menu label{margin:0}.muted{color:var(--mute)}.small{font-size:13px}.measure-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.measure-grid label{margin-bottom:8px}.pill{display:inline-block;padding:3px 8px;border-radius:20px;background:var(--bg);font-size:12px;color:var(--mute)}
+
+/* ============ Listen, Zahlen, Hinweise ============ */
+.hint{margin:0 0 10px;color:var(--mute);font-size:14px}
+.pb{color:var(--hot);font-weight:600}
+.warn{background:var(--card);border:1px solid var(--hot);border-radius:10px;padding:10px;margin-bottom:12px;font-size:14px}
+.change{margin:10px 0 0;font-size:14px;line-height:1.55}
+.change b{font-weight:600}
+.set{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.set:first-of-type{border-top:0}
+.set b{font-weight:600}
+.set small{color:var(--mute)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;min-width:0}
+.stat .num{font-size:28px;line-height:1;overflow-wrap:anywhere}
+.stat span{font-size:13px;color:var(--mute)}
+.seg{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.seg button{flex:1;padding:9px 6px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Barlow,sans-serif;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+.empty{color:var(--mute);margin:8px 0}
+
+/* ============ Diagramme ============ */
+.bar{display:grid;grid-template-columns:86px 1fr 84px;align-items:center;gap:8px;margin:9px 0;font-size:15px}
+.bar i{display:block;height:16px;border-radius:4px;background:var(--acc);min-width:2px}
+.bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.bar em small{display:block;font-size:12px;color:var(--mute)}
+svg{width:100%;height:auto;display:block}
+.g{stroke:var(--line);stroke-width:1}
+.t{fill:var(--mute);font:12px Barlow,sans-serif}
+.l1{fill:none;stroke:var(--acc);stroke-width:2.5}
+.l2{fill:none;stroke:var(--hot);stroke-width:2;stroke-dasharray:5 4}
+.d1{fill:var(--acc)}
+.d2{fill:var(--hot)}
+.key{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:6px}
+
+/* ============ Navigation, Design-Knopf, Rückfrage ============ */
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));z-index:5}
+nav button{flex:1;background:none;border:0;padding:10px 4px;font:700 18px "Barlow Condensed","Arial Narrow",sans-serif;color:var(--mute);border-radius:10px;cursor:pointer}
+nav button[aria-current="page"]{color:var(--acc);background:var(--bg)}
+.theme-fab{position:fixed;z-index:20;top:calc(12px + env(safe-area-inset-top,0px));right:max(14px,calc((100vw - 560px)/2 + 14px));width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;box-shadow:0 2px 10px #00000018;cursor:pointer}
+.theme-menu{position:fixed;z-index:19;top:calc(62px + env(safe-area-inset-top,0px));right:max(14px,calc((100vw - 560px)/2 + 14px));width:min(230px,calc(100vw - 28px));padding:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 28px #00000020}
+.theme-menu label{margin:0}
+.sheet{position:fixed;z-index:30;left:14px;right:14px;max-width:532px;margin:0 auto;bottom:calc(76px + env(safe-area-inset-bottom,0px));background:var(--card);border:1px solid var(--hot);border-radius:14px;padding:14px;box-shadow:0 8px 28px #00000030}
+.sheet p{margin:0 0 10px}
 </style>
 </head>
+
 <body>
-<main id="app"></main><nav id="nav"></nav>
+<main id="app"></main>
+<nav id="nav"></nav>
+
 <script>
 'use strict';
-const KEY='gymtracker.v1';
-const MU=['Brust','Rücken','Schultern','Bizeps','Trizeps','Beine','Po','Bauch'];
-const DEF=[['Beinpresse','Beine'],['Beinstrecker','Beine'],['Hamstrings','Beine'],['Abduktoren','Po'],['Adduktoren','Beine'],['Backrows','Rücken'],['Latzug','Rücken'],['Rückenstrecker','Rücken'],['Abs','Bauch'],['Schultern','Schultern'],['Butterfly','Brust'],['Chestpress','Brust'],['Pullups','Rücken'],['Dips','Trizeps'],['Pushups','Brust']];
-const MEASUREMENTS=[['chest','Brust'],['waist','Taille'],['hip','Hüfte'],['arm','Oberarm'],['forearm','Unterarm'],['thigh','Oberschenkel'],['calf','Wade']];
-let S=null,canSave=true,dl=null;
-try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-if(!S||!Array.isArray(S.ex)||!Array.isArray(S.sets))S={ex:DEF.map(a=>({n:a[0],m:a[1]})),sets:[],body:[]};
-if(!Array.isArray(S.body))S.body=[];
-S.settings=S.settings||{};
-if(![1,5,10].includes(Number(S.settings.rmTarget)))S.settings.rmTarget=1;
-if(!['light','dark','midnight','forest'].includes(S.settings.theme))S.settings.theme='light';
-if(!Number.isFinite(Number(S.settings.heightCm)))S.settings.heightCm='';
-// Upgrade older body entries without changing their saved weight data.
-S.body=S.body.map(x=>({...x,measures:x.measures||{}}));
-try{localStorage.setItem('gt.test','1');localStorage.removeItem('gt.test')}catch(e){canSave=false}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){canSave=false}}
-const today=()=>new Date().toLocaleDateString('sv-SE');
-let tab='train',day=today(),cur=S.ex[0]?.n||'',vEx=S.ex[0]?.n||'',w='',r='',msg='',mMode='vol',mRange=30,bd=today(),bw='',bf='',measureInputs={},themeOpen=false;
-document.documentElement.dataset.theme=S.settings.theme;
-function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function fd(d){if(!d)return '';let p=d.split('-');return p[2]+'.'+p[1]+'.'}
-function fdl(d){return fd(d)+(d?d.slice(0,4):'')}
-function rm(weight,reps){return Math.round(weight*(1+reps/30)*10)/10}
-function last(e){return S.sets.filter(s=>s.e===e).sort((a,b)=>a.id-b.id).at(-1)}
-function mu(e){return S.ex.find(o=>o.n===e)?.m||'Andere'}
-function opts(list,sel){return list.map(o=>'<option value="'+esc(o)+'"'+(o===sel?' selected':'')+'>'+esc(o)+'</option>').join('')}
-function names(){return S.ex.map(o=>o.n)}
-function chart(series,unit=''){let xs=[],ys=[];series.forEach(s=>s.p.forEach(p=>{xs.push(p[0]);ys.push(p[1])}));if(!xs.length)return '<p class="empty">Noch keine Daten.</p>';
- const W=340,H=190,L=42,R=10,T=10,B=26;let x0=Math.min(...xs),x1=Math.max(...xs);if(x0===x1){x0-=864e5;x1+=864e5}let lo=Math.min(...ys),hi=Math.max(...ys),rg=(hi-lo)||Math.max(2,hi*.1);lo=Math.floor(lo-rg*.15);hi=Math.ceil(hi+rg*.15);
- const X=v=>L+(v-x0)/(x1-x0)*(W-L-R),Y=v=>T+(1-(v-lo)/(hi-lo))*(H-T-B);let o='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Liniendiagramm">';
- for(let i=0;i<4;i++){let v=lo+(hi-lo)*i/3;o+='<line class="g" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'"/><text class="t" x="'+(L-5)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+(Math.round(v*10)/10)+'</text>'}
- const fmt=t=>fd(new Date(t).toLocaleDateString('sv-SE'));o+='<text class="t" x="'+L+'" y="'+(H-6)+'">'+fmt(Math.min(...xs))+'</text><text class="t" x="'+(W-R)+'" y="'+(H-6)+'" text-anchor="end">'+fmt(Math.max(...xs))+'</text>';
- series.forEach((s,k)=>{if(s.p.length>1)o+='<polyline class="l'+(k+1)+'" points="'+s.p.map(p=>X(p[0])+','+Y(p[1])).join(' ')+'"/>';s.p.forEach(p=>o+='<circle class="d'+(k+1)+'" cx="'+X(p[0])+'" cy="'+Y(p[1])+'" r="3.5"/>')});return o+'</svg>'}
-function vTrain(){let l=last(cur),n=S.sets.filter(s=>s.d===day&&s.e===cur).length+1,o='';if(!canSave)o+='<p class="warn">Dieser Browser kann nichts speichern. Sichere deine Daten regelmäßig als CSV.</p>';
- o+='<h1>Training</h1><section class="card"><label>Datum<input type="date" id="day" value="'+day+'"></label><label>Übung<select id="ex">'+opts(names(),cur)+'</select></label><p class="hint">'+(msg?'<span class="pb">'+esc(msg)+'</span>':l?'Letztes Mal: '+l.w+' kg × '+l.r+' ('+fd(l.d)+')':'Noch kein Satz für diese Übung.')+'</p><div class="row2"><label>Gewicht (kg)<input id="w" type="number" inputmode="decimal" step="0.5" min="0" value="'+esc(w)+'"></label><label>Wiederholungen<input id="r" type="number" inputmode="numeric" min="1" step="1" value="'+esc(r)+'"></label></div><button class="btn" data-a="add">Satz '+n+' speichern</button></section>';
- let ds=S.sets.filter(s=>s.d===day);o+='<section class="card"><h2>'+fdl(day)+'</h2>';if(!ds.length)o+='<p class="empty">An diesem Tag ist noch nichts eingetragen.</p>';let seen={};ds.forEach(s=>{if(seen[s.e])return;seen[s.e]=1;o+='<div class="set"><b>'+esc(s.e)+'</b><small>'+esc(mu(s.e))+'</small></div>';ds.filter(t=>t.e===s.e).forEach((t,i)=>o+='<div class="set"><span>Satz '+(i+1)+': '+t.w+' kg × '+t.r+'</span><button class="x" aria-label="Satz löschen" data-a="del" data-id="'+t.id+'">×</button></div>')});o+='</section>';
- o+='<details class="card"><summary>Neue Übung anlegen</summary><label style="margin-top:10px">Name<input id="nn" type="text" maxlength="40"></label><label>Muskelgruppe<select id="nm">'+opts(MU,'Brust')+'</select></label><button class="btn" data-a="newex">Übung hinzufügen</button></details><button class="ghost" data-a="csv">Daten als CSV sichern</button>';return o}
-function vHist(){let m={};S.sets.filter(s=>s.e===vEx).forEach(s=>{let q=m[s.d]=m[s.d]||{w:0,one:0};q.w=Math.max(q.w,s.w);q.one=Math.max(q.one,rm(s.w,s.r))});let ds=Object.keys(m).sort(),t=d=>Date.parse(d),target=Number(S.settings.rmTarget)||1,bw=ds.length?Math.max(...ds.map(d=>m[d].w)):0,one=ds.length?Math.max(...ds.map(d=>m[d].one)):0,estimate=target===1?one:Math.round((one/(1+target/30))*10)/10;
- return '<h1>Verlauf</h1><label>Übung<select id="vex">'+opts(names(),vEx)+'</select></label><section class="card"><label>Welches Wiederholungsmaximum anzeigen?<select id="rmTarget">'+opts(['1','5','10'].map(String),String(target))+'</select></label><p class="hint">Die App schätzt das Gewicht, das du ungefähr für '+target+' Wiederholungen bewegen könntest.</p></section><div class="stats"><div class="stat"><div class="num">'+(bw||'–')+'</div><span>Bestgewicht (kg)</span></div><div class="stat"><div class="num">'+(estimate||'–')+'</div><span>Geschätztes '+target+'RM (kg)</span></div><div class="stat"><div class="num">'+ds.length+'</div><span>Trainingstage</span></div></div><section class="card">'+chart([{p:ds.map(d=>[t(d),m[d].w])},{p:ds.map(d=>[t(d),target===1?m[d].one:Math.round((m[d].one/(1+target/30))*10)/10])}])+'<div class="key"><span style="color:var(--acc)">● Maximalgewicht</span><span style="color:var(--hot)">● geschätztes '+target+'RM</span></div><p class="hint">Berechnung auf Basis der Epley-Schätzung. Ein Näherungswert, kein getestetes Maximum.</p></section>'}
-function vMus(){let from=mRange?new Date(Date.now()-mRange*864e5).toLocaleDateString('sv-SE'):'0000',g={};MU.forEach(k=>g[k]={v:0,n:0});S.sets.forEach(s=>{if(s.d<from)return;let k=mu(s.e);g[k]=g[k]||{v:0,n:0};g[k].v+=s.w*s.r;g[k].n++});let ks=Object.keys(g),key=mMode==='vol'?'v':'n';ks.sort((a,b)=>g[b][key]-g[a][key]);let mx=Math.max(0,...ks.map(k=>g[k][key]))||1;let seg=(id,val,cur,lab)=>'<button aria-pressed="'+(val===cur)+'" data-a="'+id+'" data-v="'+val+'">'+lab+'</button>';
- return '<h1>Muskeln</h1><div class="seg">'+seg('mm','vol',mMode,'Volumen')+seg('mm','sets',mMode,'Sätze')+'</div><div class="seg">'+seg('mr',7,mRange,'7 Tage')+seg('mr',30,mRange,'30 Tage')+seg('mr',0,mRange,'Alles')+'</div><section class="card">'+ks.map(k=>'<div class="bar"><span>'+esc(k)+'</span><i style="width:'+(g[k][key]/mx*100)+'%"></i><em>'+(key==='v'?Math.round(g[k][key]).toLocaleString('de-DE')+' kg':g[k][key])+'</em></div>').join('')+'</section><p class="hint">Volumen = Gewicht × Wiederholungen, alle Sätze zusammen. Das ist ein Trainingsmaß und keine direkte Messung des Muskelwachstums.</p>'}
-function latestBody(){return S.body.slice().sort((a,b)=>a.d.localeCompare(b.d)).at(-1)||{}}
-function vBody(){let b=S.body.slice().sort((a,c)=>a.d.localeCompare(c.d)),latest=latestBody(),height=Number(S.settings.heightCm),waist=Number(latest.measures?.waist),hip=Number(latest.measures?.hip),bmi=(latest.w&&height>0)?(latest.w/((height/100)**2)).toFixed(1):null,whtr=(waist>0&&height>0)?(waist/height).toFixed(2):null,whr=(waist>0&&hip>0)?(waist/hip).toFixed(2):null,o='<h1>Körper</h1><section class="card"><h2>Körpergröße</h2><label>Körpergröße (cm)<input id="heightCm" type="number" min="50" max="250" step="0.1" placeholder="z. B. 170" value="'+esc(S.settings.heightCm)+'"></label><p class="hint">Wird für BMI und WHtR verwendet. Das App-Design stellst du über den runden Knopf oben rechts ein.</p></section><section class="card"><h2>Körperkennzahlen</h2><div class="stats"><div class="stat"><div class="num">'+(bmi||'–')+'</div><span>BMI</span></div><div class="stat"><div class="num">'+(whtr||'–')+'</div><span>WHtR</span></div><div class="stat"><div class="num">'+(whr||'–')+'</div><span>WHR</span></div></div><p class="hint">BMI = Gewicht ÷ Größe². WHtR = Taillenumfang ÷ Körpergröße. WHR = Taillenumfang ÷ Hüftumfang. Alle Werte benötigen passende Messdaten. Bei Jugendlichen sind einfache Erwachsenen-Grenzwerte nicht geeignet; die Kennzahlen sind keine Diagnose.</p></section><section class="card"><h2>Messung eintragen</h2><p class="hint">Trage nur Werte ein, die du tatsächlich gemessen hast. Nicht jede Messung muss bei jedem Eintrag dabei sein.</p><label>Datum<input type="date" id="bd" value="'+bd+'"></label><div class="row2"><label>Körpergewicht (kg)<input id="bw" type="number" inputmode="decimal" step="0.1" min="0" placeholder="z. B. 62,0" value="'+esc(bw)+'"></label><label>Körperfett (%)<input id="bf" type="number" inputmode="decimal" step="0.1" min="0" max="100" placeholder="optional" value="'+esc(bf)+'"></label></div><h2 class="section-title">Körpermaße (cm)</h2><div class="measure-grid">';
- MEASUREMENTS.forEach(([id,label])=>o+='<label>'+label+'<input type="number" inputmode="decimal" step="0.1" min="0" id="m_'+id+'" placeholder="optional" value="'+esc(measureInputs[id]||'')+'"></label>');
- o+='</div><button class="btn" data-a="addbody">Messung speichern</button></section>';
- o+='<div class="stats"><div class="stat"><div class="num">'+(latest.w!=null?latest.w+' kg':'–')+'</div><span>Letztes Gewicht</span></div><div class="stat"><div class="num">'+(latest.fat!=null?latest.fat+' %':'–')+'</div><span>Körperfett</span></div><div class="stat"><div class="num">'+b.length+'</div><span>Messtage</span></div></div>';
- o+='<section class="card"><h2>Gewichtsentwicklung</h2>'+chart([{p:b.filter(x=>x.w!=null).map(x=>[Date.parse(x.d),x.w])}])+'</section><section class="card"><h2>Körperfettentwicklung</h2>'+chart([{p:b.filter(x=>x.fat!=null).map(x=>[Date.parse(x.d),x.fat])}])+'<p class="hint">Körperfettmessungen können je nach Gerät und Messmethode schwanken. Betrachte eher längerfristige Trends als einzelne Werte.</p></section>';
- MEASUREMENTS.forEach(([id,label])=>{let points=b.filter(x=>x.measures&&x.measures[id]!=null).map(x=>[Date.parse(x.d),x.measures[id]]);o+='<section class="card"><h2>'+label+'</h2>'+chart([{p:points}],'cm')+'</section>'});
- if(b.length){o+='<section class="card"><h2>Letzte Messungen</h2>';b.slice().reverse().slice(0,12).forEach(x=>{let details=[];if(x.w!=null)details.push(x.w+' kg');if(x.fat!=null)details.push(x.fat+' % KF');MEASUREMENTS.forEach(([id,label])=>{if(x.measures?.[id]!=null)details.push(label+': '+x.measures[id]+' cm')});o+='<div class="set"><span><b>'+fdl(x.d)+'</b><br><small>'+esc(details.join(' · ')||'Keine Werte')+'</small></span><button class="x" aria-label="Messung löschen" data-a="delbody" data-d="'+x.d+'">×</button></div>'});o+='</section>'}return o}
-function render(){let T=[['train','Training',vTrain],['hist','Verlauf',vHist],['mus','Muskeln',vMus],['body','Körper',vBody]],themeNames={light:'Hell',dark:'Dunkel',midnight:'Mitternacht',forest:'Wald'};let menu=themeOpen?'<div class="theme-menu"><label>App-Design<select id="themeSelect">'+Object.entries(themeNames).map(([v,n])=>'<option value="'+v+'"'+(S.settings.theme===v?' selected':'')+'>'+n+'</option>').join('')+'</select></label></div>':'';document.getElementById('app').innerHTML='<button class="theme-fab" data-a="theme-menu" aria-label="Design ändern" title="Design ändern">◐</button>'+menu+T.find(x=>x[0]===tab)[2]();document.getElementById('nav').innerHTML=T.map(x=>'<button data-a="tab" data-v="'+x[0]+'"'+(x[0]===tab?' aria-current="page"':'')+'>'+x[1]+'</button>').join('')}
-document.addEventListener('input',e=>{let id=e.target.id;if(id==='w')w=e.target.value;if(id==='r')r=e.target.value;if(id==='bw')bw=e.target.value;if(id==='bf')bf=e.target.value;if(id.startsWith('m_'))measureInputs[id.slice(2)]=e.target.value});
-document.addEventListener('change',e=>{let id=e.target.id,v=e.target.value;if(id==='day'&&v){day=v;msg='';render()}if(id==='ex'){cur=v;msg='';let l=last(v);w=l?String(l.w):'';r=l?String(l.r):'';render()}if(id==='vex'){vEx=v;render()}if(id==='rmTarget'){S.settings.rmTarget=Number(v);save();render()}if(id==='themeSelect'){S.settings.theme=v;document.documentElement.dataset.theme=v;save();themeOpen=false;render()}if(id==='heightCm'){S.settings.heightCm=v;save();render()}if(id==='bd'&&v)bd=v});
-document.addEventListener('click',e=>{let b=e.target.closest('[data-a]');if(!b)return;let a=b.dataset.a,v=b.dataset.v;
- if(a==='theme-menu'){themeOpen=!themeOpen;render()}else if(a==='tab'){tab=v;themeOpen=false;render();window.scrollTo(0,0)}else if(a==='mm'){mMode=v;render()}else if(a==='mr'){mRange=+v;render()}
- else if(a==='add'){let ww=parseFloat(w),rr=parseInt(r,10);if(!(ww>=0)||!(rr>0)){msg='Trag Gewicht und Wiederholungen ein.';render();return}let prev=S.sets.filter(s=>s.e===cur),pm=prev.length?Math.max(...prev.map(s=>rm(s.w,s.r))):0;S.sets.push({id:Date.now(),d:day,e:cur,w:ww,r:rr});save();msg=prev.length&&rm(ww,rr)>pm?'Neuer Bestwert! Geschätztes 1RM: '+rm(ww,rr)+' kg':'Gespeichert.';render()}
- else if(a==='del'){if(!confirm('Möchtest du diesen Trainingssatz wirklich löschen?'))return;S.sets=S.sets.filter(s=>String(s.id)!==b.dataset.id);save();msg='';render()}
- else if(a==='newex'){let nm=document.getElementById('nn').value.trim();if(!nm||names().includes(nm)){msg='Der Name fehlt oder existiert schon.';render();return}S.ex.push({n:nm,m:document.getElementById('nm').value});save();cur=nm;w='';r='';msg='Übung hinzugefügt.';render()}
- else if(a==='addbody'){let weight=bw.trim()===''?null:Number(bw),fat=bf.trim()===''?null:Number(bf);if(weight!==null&&(!(weight>0)||!Number.isFinite(weight))){alert('Bitte ein gültiges Körpergewicht eingeben.');return}if(fat!==null&&(!(fat>=0&&fat<=100)||!Number.isFinite(fat))){alert('Bitte einen gültigen Körperfettwert zwischen 0 und 100 eingeben.');return}let measures={};for(let [id,label] of MEASUREMENTS){let raw=measureInputs[id];if(raw!=null&&raw.trim()!==''){let val=Number(raw);if(!(val>0)||!Number.isFinite(val)){alert('Bitte einen gültigen Wert für '+label+' eingeben.');return}measures[id]=val}}if(weight===null&&fat===null&&!Object.keys(measures).length){alert('Bitte mindestens einen Messwert eintragen.');return}let entry=S.body.find(x=>x.d===bd)||{d:bd,measures:{}};if(weight!==null)entry.w=weight;if(fat!==null)entry.fat=fat;entry.measures={...(entry.measures||{}),...measures};S.body=S.body.filter(x=>x.d!==bd);S.body.push(entry);save();bw='';bf='';measureInputs={};render()}
- else if(a==='delbody'){if(!confirm('Möchtest du alle Messwerte dieses Tages ('+fdl(b.dataset.d)+') wirklich löschen?'))return;S.body=S.body.filter(x=>x.d!==b.dataset.d);save();render()}
- else if(a==='csv'){let rows=['Datum;Übung;Muskelgruppe;Gewicht (kg);Wiederholungen;Volumen (kg)'];S.sets.slice().sort((p,q)=>p.id-q.id).forEach(s=>rows.push([s.d,s.e,mu(s.e),s.w,s.r,s.w*s.r].join(';')));rows.push('','Datum;Körpergewicht (kg);Körperfett (%);Brust (cm);Taille (cm);Hüfte (cm);Oberarm (cm);Unterarm (cm);Oberschenkel (cm);Wade (cm)');S.body.slice().sort((a,b)=>a.d.localeCompare(b.d)).forEach(x=>rows.push([x.d,x.w??'',x.fat??'',...MEASUREMENTS.map(([id])=>x.measures?.[id]??'')].join(';')));let blob=new Blob(['\uFEFF'+rows.join('\n')],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='gym-daten.csv';link.click();URL.revokeObjectURL(url)}
+
+/* =====================================================
+   Einstellungen und Grunddaten
+   ===================================================== */
+
+const KEY = 'gymtracker.v1';
+
+const MU = ['Brust', 'Rücken', 'Schultern', 'Bizeps', 'Trizeps', 'Beine', 'Po', 'Bauch'];
+
+const DEF = [
+  ['Beinpresse', 'Beine'], ['Beinstrecker', 'Beine'], ['Hamstrings', 'Beine'],
+  ['Abduktoren', 'Po'], ['Adduktoren', 'Beine'], ['Backrows', 'Rücken'],
+  ['Latzug', 'Rücken'], ['Rückenstrecker', 'Rücken'], ['Abs', 'Bauch'],
+  ['Schultern', 'Schultern'], ['Butterfly', 'Brust'], ['Chestpress', 'Brust'],
+  ['Pullups', 'Rücken'], ['Dips', 'Trizeps'], ['Pushups', 'Brust']
+];
+
+// pair: true = zwei Eingaben (links und rechts) und zwei Linien im selben Diagramm
+const MEASUREMENTS = [
+  { id: 'neck',      label: 'Hals' },
+  { id: 'shoulders', label: 'Schultern' },
+  { id: 'chest',     label: 'Brust' },
+  { id: 'waist',     label: 'Taille' },
+  { id: 'hip',       label: 'Hüfte' },
+  { id: 'arm',       label: 'Oberarm',      pair: true },
+  { id: 'forearm',   label: 'Unterarm',     pair: true },
+  { id: 'thigh',     label: 'Oberschenkel', pair: true },
+  { id: 'calf',      label: 'Wade',         pair: true }
+];
+
+function sidesOf(m) {
+  return m.pair
+    ? [{ key: m.id + 'L', name: 'Links', c: 1 }, { key: m.id + 'R', name: 'Rechts', c: 2 }]
+    : [{ key: m.id, name: '', c: 1 }];
+}
+
+function measureKeys() {
+  return MEASUREMENTS.flatMap(m => sidesOf(m).map(s => ({
+    key: s.key,
+    label: s.name ? m.label + ' ' + s.name.toLowerCase() : m.label
+  })));
+}
+
+
+/* =====================================================
+   Daten laden und speichern
+   ===================================================== */
+
+let S = null;
+let canSave = true;
+let dl = null;
+
+try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+
+if (!S || !Array.isArray(S.ex) || !Array.isArray(S.sets)) {
+  S = { ex: DEF.map(a => ({ n: a[0], m: a[1] })), sets: [], body: [] };
+}
+if (!Array.isArray(S.body)) S.body = [];
+
+S.settings = S.settings || {};
+if (![1, 5, 10].includes(Number(S.settings.rmTarget))) S.settings.rmTarget = 1;
+if (!['light', 'dark', 'midnight', 'forest'].includes(S.settings.theme)) S.settings.theme = 'light';
+if (!Number.isFinite(Number(S.settings.heightCm))) S.settings.heightCm = '';
+
+// Alte Einzelwerte (z. B. "arm") werden als links und rechts übernommen.
+S.body = S.body.map(entry => {
+  const m = { ...(entry.measures || {}) };
+  ['arm', 'forearm', 'thigh', 'calf'].forEach(id => {
+    if (m[id] != null) {
+      if (m[id + 'L'] == null) m[id + 'L'] = m[id];
+      if (m[id + 'R'] == null) m[id + 'R'] = m[id];
+      delete m[id];
+    }
+  });
+  return { ...entry, measures: m };
 });
+
+try {
+  localStorage.setItem('gt.test', '1');
+  localStorage.removeItem('gt.test');
+} catch (e) { canSave = false; }
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { canSave = false; }
+}
+
+
+/* =====================================================
+   Zustand der Oberfläche
+   ===================================================== */
+
+const today = () => new Date().toLocaleDateString('sv-SE');
+const daysAgo = n => new Date(Date.now() - n * 864e5).toLocaleDateString('sv-SE');
+
+let tab = 'train';
+let day = today();
+let cur = S.ex[0]?.n || '';
+let vEx = S.ex[0]?.n || '';
+let w = '';
+let r = '';
+let msg = '';
+let mMode = 'vol';
+let mRange = 30;
+let bd = today();
+let bw = '';
+let bf = '';
+let measureInputs = {};
+let formNote = '';
+let confirmBox = null;
+let themeOpen = false;
+
+document.documentElement.dataset.theme = S.settings.theme;
+
+
+/* =====================================================
+   Hilfsfunktionen
+   ===================================================== */
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+function fd(d) {
+  if (!d) return '';
+  const p = d.split('-');
+  return p[2] + '.' + p[1] + '.';
+}
+
+function fdl(d) {
+  return fd(d) + (d ? d.slice(0, 4) : '');
+}
+
+function fmtNum(v) {
+  return v.toLocaleString('de-DE', { maximumFractionDigits: 1 });
+}
+
+function fmtPct(v) {
+  const rounded = Math.round(v * 10) / 10;
+  const sign = rounded > 0 ? '+' : rounded < 0 ? '−' : '';
+  return sign + fmtNum(Math.abs(rounded)) + ' %';
+}
+
+function arrow(v) {
+  const rounded = Math.round(v * 10) / 10;
+  return rounded > 0 ? '▲' : rounded < 0 ? '▼' : '■';
+}
+
+function pctChange(from, to) {
+  return from ? (to - from) / Math.abs(from) * 100 : null;
+}
+
+// Geschätztes 1RM nach Epley
+function rm(weight, reps) {
+  return Math.round(weight * (1 + reps / 30) * 10) / 10;
+}
+
+function rmFor(oneRm, target) {
+  return target === 1 ? oneRm : Math.round(oneRm / (1 + target / 30) * 10) / 10;
+}
+
+function last(exercise) {
+  return S.sets.filter(s => s.e === exercise).sort((a, b) => a.id - b.id).at(-1);
+}
+
+function mu(exercise) {
+  return S.ex.find(o => o.n === exercise)?.m || 'Andere';
+}
+
+function names() {
+  return S.ex.map(o => o.n);
+}
+
+function opts(list, selected) {
+  return list.map(o =>
+    '<option value="' + esc(o) + '"' + (o === selected ? ' selected' : '') + '>' + esc(o) + '</option>'
+  ).join('');
+}
+
+function sortedBody() {
+  return S.body.slice().sort((a, b) => a.d.localeCompare(b.d));
+}
+
+// Punkte [Zeit, Wert] aus den Messungen, nur wo ein Wert vorhanden ist
+function seriesPoints(entries, pick) {
+  return entries
+    .filter(e => pick(e) != null)
+    .map(e => [Date.parse(e.d), pick(e)]);
+}
+
+// Neuester vorhandener Wert, auch wenn der letzte Eintrag ihn nicht enthält
+function latestOf(pick) {
+  const entries = sortedBody().reverse();
+  for (const e of entries) {
+    const v = pick(e);
+    if (v != null) return v;
+  }
+  return null;
+}
+
+
+/* =====================================================
+   Diagramm und Prozent-Veränderung
+   ===================================================== */
+
+function chart(series) {
+  const xs = [];
+  const ys = [];
+  series.forEach(s => s.p.forEach(p => { xs.push(p[0]); ys.push(p[1]); }));
+  if (!xs.length) return '<p class="empty">Noch keine Daten.</p>';
+
+  const W = 340, H = 190, L = 42, R = 10, T = 10, B = 26;
+  let x0 = Math.min(...xs);
+  let x1 = Math.max(...xs);
+  if (x0 === x1) { x0 -= 864e5; x1 += 864e5; }
+
+  let lo = Math.min(...ys);
+  let hi = Math.max(...ys);
+  const range = (hi - lo) || Math.max(2, hi * .1);
+  lo = Math.floor(lo - range * .15);
+  hi = Math.ceil(hi + range * .15);
+
+  const X = v => L + (v - x0) / (x1 - x0) * (W - L - R);
+  const Y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const fmtDate = t => fd(new Date(t).toLocaleDateString('sv-SE'));
+
+  let o = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Liniendiagramm">';
+
+  for (let i = 0; i < 4; i++) {
+    const v = lo + (hi - lo) * i / 3;
+    o += '<line class="g" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '"/>';
+    o += '<text class="t" x="' + (L - 5) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + (Math.round(v * 10) / 10) + '</text>';
+  }
+
+  o += '<text class="t" x="' + L + '" y="' + (H - 6) + '">' + fmtDate(Math.min(...xs)) + '</text>';
+  o += '<text class="t" x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end">' + fmtDate(Math.max(...xs)) + '</text>';
+
+  series.forEach((s, k) => {
+    const c = s.c || k + 1;
+    if (s.p.length > 1) {
+      o += '<polyline class="l' + c + '" points="' + s.p.map(p => X(p[0]) + ',' + Y(p[1])).join(' ') + '"/>';
+    }
+    s.p.forEach(p => {
+      o += '<circle class="d' + c + '" cx="' + X(p[0]) + '" cy="' + Y(p[1]) + '" r="3.5"/>';
+    });
+  });
+
+  return o + '</svg>';
+}
+
+function legend(items) {
+  const spans = items.map(i =>
+    '<span style="color:var(--' + (i.c === 2 ? 'hot' : 'acc') + ')">● ' + esc(i.name) + '</span>'
+  ).join('');
+  return '<div class="key">' + spans + '</div>';
+}
+
+// Eine Zeile: Veränderung seit dem ersten Eintrag und zum Eintrag davor
+function changeLine(label, points, unit) {
+  if (points.length < 2) return '';
+
+  const first = points[0][1];
+  const before = points[points.length - 2][1];
+  const now = points[points.length - 1][1];
+  const sinceStart = pctChange(first, now);
+  const sinceLast = pctChange(before, now);
+  if (sinceStart === null || sinceLast === null) return '';
+
+  return '<p class="change">'
+    + (label ? '<b>' + esc(label) + ':</b> ' : '')
+    + arrow(sinceStart) + ' ' + fmtPct(sinceStart) + ' seit dem ersten Eintrag (' + fmtNum(first) + ' → ' + fmtNum(now) + ' ' + unit + ')'
+    + '<br>' + arrow(sinceLast) + ' ' + fmtPct(sinceLast) + ' zum Eintrag davor (' + fmtNum(before) + ' → ' + fmtNum(now) + ' ' + unit + ')'
+    + '</p>';
+}
+
+function changeBlock(lines) {
+  const html = lines.filter(Boolean).join('');
+  return html || '<p class="change muted">Ab 2 Einträgen siehst du hier die Veränderung in Prozent.</p>';
+}
+
+
+/* =====================================================
+   Ansicht: Training
+   ===================================================== */
+
+function vTrain() {
+  const lastSet = last(cur);
+  const setNumber = S.sets.filter(s => s.d === day && s.e === cur).length + 1;
+  const daySets = S.sets.filter(s => s.d === day);
+  let o = '';
+
+  if (!canSave) {
+    o += '<p class="warn">Dieser Browser kann nichts speichern. Sichere deine Daten regelmäßig als CSV.</p>';
+  }
+
+  const hint = msg
+    ? '<span class="pb">' + esc(msg) + '</span>'
+    : lastSet
+      ? 'Letztes Mal: ' + lastSet.w + ' kg × ' + lastSet.r + ' (' + fd(lastSet.d) + ')'
+      : 'Noch kein Satz für diese Übung.';
+
+  o += `
+    <h1>Training</h1>
+
+    <section class="card">
+      <label>Datum<input type="date" id="day" value="${day}"></label>
+      <label>Übung<select id="ex">${opts(names(), cur)}</select></label>
+      <p class="hint">${hint}</p>
+
+      <div class="row2">
+        <label>Gewicht (kg)<input id="w" type="number" inputmode="decimal" step="0.5" min="0" value="${esc(w)}"></label>
+        <label>Wiederholungen<input id="r" type="number" inputmode="numeric" min="1" step="1" value="${esc(r)}"></label>
+      </div>
+
+      <button class="btn" data-a="add">Satz ${setNumber} speichern</button>
+    </section>
+
+    <section class="card">
+      <h2>${fdl(day)}</h2>`;
+
+  if (!daySets.length) {
+    o += '<p class="empty">An diesem Tag ist noch nichts eingetragen.</p>';
+  }
+
+  const seen = {};
+  daySets.forEach(s => {
+    if (seen[s.e]) return;
+    seen[s.e] = true;
+
+    o += '<div class="set"><b>' + esc(s.e) + '</b><small>' + esc(mu(s.e)) + '</small></div>';
+
+    daySets.filter(t => t.e === s.e).forEach((t, i) => {
+      o += '<div class="set"><span>Satz ' + (i + 1) + ': ' + t.w + ' kg × ' + t.r + '</span>'
+        + '<button class="x" aria-label="Satz löschen" data-a="del" data-id="' + t.id + '">×</button></div>';
+    });
+  });
+
+  o += `
+    </section>
+
+    <details class="card">
+      <summary>Neue Übung anlegen</summary>
+      <label style="margin-top:10px">Name<input id="nn" type="text" maxlength="40"></label>
+      <label>Muskelgruppe<select id="nm">${opts(MU, 'Brust')}</select></label>
+      <button class="btn" data-a="newex">Übung hinzufügen</button>
+    </details>
+
+    <button class="ghost" data-a="csv">Daten als CSV sichern</button>`;
+
+  return o;
+}
+
+
+/* =====================================================
+   Ansicht: Verlauf
+   ===================================================== */
+
+function vHist() {
+  const target = Number(S.settings.rmTarget) || 1;
+  const perDay = {};
+
+  S.sets.filter(s => s.e === vEx).forEach(s => {
+    const q = perDay[s.d] = perDay[s.d] || { w: 0, one: 0 };
+    q.w = Math.max(q.w, s.w);
+    q.one = Math.max(q.one, rm(s.w, s.r));
+  });
+
+  const dates = Object.keys(perDay).sort();
+  const t = d => Date.parse(d);
+  const weightPts = dates.map(d => [t(d), perDay[d].w]);
+  const rmPts = dates.map(d => [t(d), rmFor(perDay[d].one, target)]);
+
+  const bestWeight = dates.length ? Math.max(...weightPts.map(p => p[1])) : 0;
+  const bestRm = dates.length ? Math.max(...rmPts.map(p => p[1])) : 0;
+
+  return `
+    <h1>Verlauf</h1>
+    <label>Übung<select id="vex">${opts(names(), vEx)}</select></label>
+
+    <section class="card">
+      <label>Welches Wiederholungsmaximum anzeigen?<select id="rmTarget">${opts(['1', '5', '10'], String(target))}</select></label>
+      <p class="hint">Die App schätzt das Gewicht, das du ungefähr für ${target} Wiederholungen bewegen könntest.</p>
+    </section>
+
+    <div class="stats">
+      <div class="stat"><div class="num">${bestWeight || '–'}</div><span>Bestgewicht (kg)</span></div>
+      <div class="stat"><div class="num">${bestRm || '–'}</div><span>Geschätztes ${target}RM (kg)</span></div>
+      <div class="stat"><div class="num">${dates.length}</div><span>Trainingstage</span></div>
+    </div>
+
+    <section class="card">
+      ${chart([{ p: weightPts, c: 1 }, { p: rmPts, c: 2 }])}
+      ${legend([{ name: 'Maximalgewicht', c: 1 }, { name: 'geschätztes ' + target + 'RM', c: 2 }])}
+      ${changeBlock([
+        changeLine('Maximalgewicht', weightPts, 'kg'),
+        changeLine('Geschätztes ' + target + 'RM', rmPts, 'kg')
+      ])}
+      <p class="hint" style="margin-top:10px">Berechnung auf Basis der Epley-Schätzung. Ein Näherungswert, kein getestetes Maximum.</p>
+    </section>`;
+}
+
+
+/* =====================================================
+   Ansicht: Muskeln
+   ===================================================== */
+
+function muscleTotals(from, until) {
+  const g = {};
+  MU.forEach(k => { g[k] = { v: 0, n: 0 }; });
+
+  S.sets.forEach(s => {
+    if (s.d < from || s.d >= until) return;
+    const k = mu(s.e);
+    g[k] = g[k] || { v: 0, n: 0 };
+    g[k].v += s.w * s.r;
+    g[k].n++;
+  });
+
+  return g;
+}
+
+function barChange(now, before) {
+  if (!mRange) return '';
+  if (!before) return now ? 'neu' : '';
+  return arrow(now - before) + ' ' + fmtPct((now - before) / before * 100);
+}
+
+function vMus() {
+  const key = mMode === 'vol' ? 'v' : 'n';
+  const from = mRange ? daysAgo(mRange) : '0000';
+  const g = muscleTotals(from, '9999');
+  const before = mRange ? muscleTotals(daysAgo(mRange * 2), from) : null;
+
+  const groups = Object.keys(g).sort((a, b) => g[b][key] - g[a][key]);
+  const max = Math.max(0, ...groups.map(k => g[k][key])) || 1;
+
+  const seg = (id, val, current, label) =>
+    '<button aria-pressed="' + (val === current) + '" data-a="' + id + '" data-v="' + val + '">' + label + '</button>';
+
+  const rows = groups.map(k => {
+    const now = g[k][key];
+    const value = key === 'v' ? Math.round(now).toLocaleString('de-DE') + ' kg' : now;
+    const change = before ? barChange(now, before[k]?.[key] || 0) : '';
+    return '<div class="bar"><span>' + esc(k) + '</span>'
+      + '<i style="width:' + (now / max * 100) + '%"></i>'
+      + '<em>' + value + (change ? '<small>' + change + '</small>' : '') + '</em></div>';
+  }).join('');
+
+  return `
+    <h1>Muskeln</h1>
+
+    <div class="seg">${seg('mm', 'vol', mMode, 'Volumen')}${seg('mm', 'sets', mMode, 'Sätze')}</div>
+    <div class="seg">${seg('mr', 7, mRange, '7 Tage')}${seg('mr', 30, mRange, '30 Tage')}${seg('mr', 0, mRange, 'Alles')}</div>
+
+    <section class="card">${rows}</section>
+
+    <p class="hint">Volumen = Gewicht × Wiederholungen, alle Sätze zusammen. Das ist ein Trainingsmaß und keine direkte Messung des Muskelwachstums.
+    ${mRange ? 'Die Prozentzahl vergleicht mit den ' + mRange + ' Tagen davor.' : ''}</p>`;
+}
+
+
+/* =====================================================
+   Ansicht: Körper
+   ===================================================== */
+
+function measureInput(key, label) {
+  return '<label>' + esc(label) + ' (cm)<input type="number" inputmode="decimal" step="0.1" min="0" id="m_' + key
+    + '" placeholder="optional" value="' + esc(measureInputs[key] || '') + '"></label>';
+}
+
+function vBody() {
+  const entries = sortedBody();
+  const height = Number(S.settings.heightCm);
+  const weightNow = latestOf(e => e.w);
+  const fatNow = latestOf(e => e.fat);
+  const waist = Number(latestOf(e => e.measures?.waist));
+  const hip = Number(latestOf(e => e.measures?.hip));
+
+  const bmi = (weightNow && height > 0) ? (weightNow / ((height / 100) ** 2)).toFixed(1) : null;
+  const whtr = (waist > 0 && height > 0) ? (waist / height).toFixed(2) : null;
+  const whr = (waist > 0 && hip > 0) ? (waist / hip).toFixed(2) : null;
+
+  let o = `
+    <h1>Körper</h1>
+
+    <section class="card">
+      <h2>Körpergröße</h2>
+      <label>Körpergröße (cm)<input id="heightCm" type="number" min="50" max="250" step="0.1" placeholder="z. B. 170" value="${esc(S.settings.heightCm)}"></label>
+      <p class="hint">Wird für BMI und WHtR verwendet. Das App-Design stellst du über den runden Knopf oben rechts ein.</p>
+    </section>
+
+    <section class="card">
+      <h2>Körperkennzahlen</h2>
+      <div class="stats">
+        <div class="stat"><div class="num">${bmi || '–'}</div><span>BMI</span></div>
+        <div class="stat"><div class="num">${whtr || '–'}</div><span>WHtR</span></div>
+        <div class="stat"><div class="num">${whr || '–'}</div><span>WHR</span></div>
+      </div>
+      <p class="hint">BMI = Gewicht ÷ Größe². WHtR = Taillenumfang ÷ Körpergröße. WHR = Taillenumfang ÷ Hüftumfang. Alle Werte benötigen passende Messdaten. Bei Jugendlichen sind einfache Erwachsenen-Grenzwerte nicht geeignet; die Kennzahlen sind keine Diagnose.</p>
+    </section>
+
+    <section class="card">
+      <h2>Messung eintragen</h2>
+      <p class="hint">Trage nur Werte ein, die du tatsächlich gemessen hast. Nicht jede Messung muss bei jedem Eintrag dabei sein.</p>
+
+      <label>Datum<input type="date" id="bd" value="${bd}"></label>
+      <div class="row2">
+        <label>Körpergewicht (kg)<input id="bw" type="number" inputmode="decimal" step="0.1" min="0" placeholder="z. B. 62,0" value="${esc(bw)}"></label>
+        <label>Körperfett (%)<input id="bf" type="number" inputmode="decimal" step="0.1" min="0" max="100" placeholder="optional" value="${esc(bf)}"></label>
+      </div>
+
+      <h2 class="section-title">Körpermaße (cm)</h2>
+      <div class="measure-grid">`;
+
+  MEASUREMENTS.filter(m => !m.pair).forEach(m => { o += measureInput(m.id, m.label); });
+
+  MEASUREMENTS.filter(m => m.pair).forEach(m => {
+    o += '<div class="measure-pair">'
+      + measureInput(m.id + 'L', m.label + ' links')
+      + measureInput(m.id + 'R', m.label + ' rechts')
+      + '</div>';
+  });
+
+  o += `
+      </div>
+      ${formNote ? '<p class="warn">' + esc(formNote) + '</p>' : ''}
+      <button class="btn" data-a="addbody">Messung speichern</button>
+    </section>
+
+    <div class="stats">
+      <div class="stat"><div class="num">${weightNow != null ? weightNow + ' kg' : '–'}</div><span>Letztes Gewicht</span></div>
+      <div class="stat"><div class="num">${fatNow != null ? fatNow + ' %' : '–'}</div><span>Körperfett</span></div>
+      <div class="stat"><div class="num">${entries.length}</div><span>Messtage</span></div>
+    </div>`;
+
+  // Gewicht
+  const weightPts = seriesPoints(entries, e => e.w);
+  o += `
+    <section class="card">
+      <h2>Gewichtsentwicklung</h2>
+      ${chart([{ p: weightPts, c: 1 }])}
+      ${changeBlock([changeLine('', weightPts, 'kg')])}
+    </section>`;
+
+  // Körperfett
+  const fatPts = seriesPoints(entries, e => e.fat);
+  o += `
+    <section class="card">
+      <h2>Körperfettentwicklung</h2>
+      ${chart([{ p: fatPts, c: 1 }])}
+      ${changeBlock([changeLine('', fatPts, '%')])}
+      <p class="hint" style="margin-top:10px">Die Prozentzahlen oben sind relative Veränderungen. Körperfettmessungen können je nach Gerät und Messmethode schwanken. Betrachte eher längerfristige Trends als einzelne Werte.</p>
+    </section>`;
+
+  // Körpermaße: Paare (links/rechts) teilen sich ein Diagramm
+  MEASUREMENTS.forEach(m => {
+    const series = sidesOf(m).map(s => ({
+      name: s.name,
+      c: s.c,
+      p: seriesPoints(entries, e => e.measures?.[s.key])
+    }));
+
+    o += '<section class="card"><h2>' + esc(m.label) + '</h2>'
+      + chart(series)
+      + (m.pair ? legend(series) : '')
+      + changeBlock(series.map(s => changeLine(s.name, s.p, 'cm')))
+      + '</section>';
+  });
+
+  // Letzte Messungen
+  if (entries.length) {
+    o += '<section class="card"><h2>Letzte Messungen</h2>';
+
+    entries.slice().reverse().slice(0, 12).forEach(x => {
+      const details = [];
+      if (x.w != null) details.push(x.w + ' kg');
+      if (x.fat != null) details.push(x.fat + ' % KF');
+      measureKeys().forEach(k => {
+        if (x.measures?.[k.key] != null) details.push(k.label + ': ' + x.measures[k.key] + ' cm');
+      });
+
+      o += '<div class="set"><span><b>' + fdl(x.d) + '</b><br><small>' + esc(details.join(' · ') || 'Keine Werte') + '</small></span>'
+        + '<button class="x" aria-label="Messung löschen" data-a="delbody" data-d="' + x.d + '">×</button></div>';
+    });
+
+    o += '</section>';
+  }
+
+  return o;
+}
+
+
+/* =====================================================
+   Seite zeichnen
+   ===================================================== */
+
+function render() {
+  const views = [
+    ['train', 'Training', vTrain],
+    ['hist',  'Verlauf',  vHist],
+    ['mus',   'Muskeln',  vMus],
+    ['body',  'Körper',   vBody]
+  ];
+  const themeNames = { light: 'Hell', dark: 'Dunkel', midnight: 'Mitternacht', forest: 'Wald' };
+
+  const themeMenu = themeOpen
+    ? '<div class="theme-menu"><label>App-Design<select id="themeSelect">'
+      + Object.entries(themeNames).map(([v, n]) =>
+          '<option value="' + v + '"' + (S.settings.theme === v ? ' selected' : '') + '>' + n + '</option>').join('')
+      + '</select></label></div>'
+    : '';
+
+  const sheet = confirmBox
+    ? '<div class="sheet" role="alertdialog"><p>' + esc(confirmBox.text) + '</p>'
+      + '<div class="row2"><button class="ghost" data-a="confirm-no">Abbrechen</button>'
+      + '<button class="ghost danger" data-a="confirm-yes">Löschen</button></div></div>'
+    : '';
+
+  document.getElementById('app').innerHTML =
+    '<button class="theme-fab" data-a="theme-menu" aria-label="Design ändern" title="Design ändern">◐</button>'
+    + themeMenu
+    + views.find(v => v[0] === tab)[2]()
+    + sheet;
+
+  document.getElementById('nav').innerHTML = views.map(v =>
+    '<button data-a="tab" data-v="' + v[0] + '"' + (v[0] === tab ? ' aria-current="page"' : '') + '>' + v[1] + '</button>'
+  ).join('');
+}
+
+
+/* =====================================================
+   Eingaben und Klicks
+   ===================================================== */
+
+document.addEventListener('input', e => {
+  const id = e.target.id;
+  if (id === 'w') w = e.target.value;
+  if (id === 'r') r = e.target.value;
+  if (id === 'bw') bw = e.target.value;
+  if (id === 'bf') bf = e.target.value;
+  if (id.startsWith('m_')) measureInputs[id.slice(2)] = e.target.value;
+});
+
+document.addEventListener('change', e => {
+  const id = e.target.id;
+  const v = e.target.value;
+
+  if (id === 'day' && v) { day = v; msg = ''; render(); }
+  if (id === 'ex') {
+    cur = v;
+    msg = '';
+    const l = last(v);
+    w = l ? String(l.w) : '';
+    r = l ? String(l.r) : '';
+    render();
+  }
+  if (id === 'vex') { vEx = v; render(); }
+  if (id === 'rmTarget') { S.settings.rmTarget = Number(v); save(); render(); }
+  if (id === 'themeSelect') {
+    S.settings.theme = v;
+    document.documentElement.dataset.theme = v;
+    save();
+    themeOpen = false;
+    render();
+  }
+  if (id === 'heightCm') { S.settings.heightCm = v; save(); render(); }
+  if (id === 'bd' && v) bd = v;
+});
+
+function addSet() {
+  const weight = parseFloat(w);
+  const reps = parseInt(r, 10);
+
+  if (!(weight >= 0) || !(reps > 0)) {
+    msg = 'Trag Gewicht und Wiederholungen ein.';
+    render();
+    return;
+  }
+
+  const previous = S.sets.filter(s => s.e === cur);
+  const bestBefore = previous.length ? Math.max(...previous.map(s => rm(s.w, s.r))) : 0;
+
+  S.sets.push({ id: Date.now(), d: day, e: cur, w: weight, r: reps });
+  save();
+
+  msg = previous.length && rm(weight, reps) > bestBefore
+    ? 'Neuer Bestwert! Geschätztes 1RM: ' + rm(weight, reps) + ' kg'
+    : 'Gespeichert.';
+  render();
+}
+
+function parseOptional(raw) {
+  const text = String(raw ?? '').trim().replace(',', '.');
+  if (text === '') return null;
+  const n = Number(text);
+  return Number.isFinite(n) ? n : NaN;
+}
+
+function addBodyEntry() {
+  const weight = parseOptional(bw);
+  const fat = parseOptional(bf);
+  const measures = {};
+
+  if (weight !== null && !(weight > 0)) { formNote = 'Bitte ein gültiges Körpergewicht eingeben.'; return render(); }
+  if (fat !== null && !(fat >= 0 && fat <= 100)) { formNote = 'Bitte einen Körperfettwert zwischen 0 und 100 eingeben.'; return render(); }
+
+  for (const k of measureKeys()) {
+    const val = parseOptional(measureInputs[k.key]);
+    if (val === null) continue;
+    if (!(val > 0)) { formNote = 'Bitte einen gültigen Wert für ' + k.label + ' eingeben.'; return render(); }
+    measures[k.key] = val;
+  }
+
+  if (weight === null && fat === null && !Object.keys(measures).length) {
+    formNote = 'Bitte mindestens einen Messwert eintragen.';
+    return render();
+  }
+
+  const entry = S.body.find(x => x.d === bd) || { d: bd, measures: {} };
+  if (weight !== null) entry.w = weight;
+  if (fat !== null) entry.fat = fat;
+  entry.measures = { ...(entry.measures || {}), ...measures };
+
+  S.body = S.body.filter(x => x.d !== bd);
+  S.body.push(entry);
+  save();
+
+  bw = '';
+  bf = '';
+  measureInputs = {};
+  formNote = '';
+  render();
+}
+
+function exportCsv() {
+  const keys = measureKeys();
+  const rows = ['Datum;Übung;Muskelgruppe;Gewicht (kg);Wiederholungen;Volumen (kg)'];
+
+  S.sets.slice().sort((p, q) => p.id - q.id).forEach(s => {
+    rows.push([s.d, s.e, mu(s.e), s.w, s.r, s.w * s.r].join(';'));
+  });
+
+  rows.push('', ['Datum', 'Körpergewicht (kg)', 'Körperfett (%)', ...keys.map(k => k.label + ' (cm)')].join(';'));
+
+  sortedBody().forEach(x => {
+    rows.push([x.d, x.w ?? '', x.fat ?? '', ...keys.map(k => x.measures?.[k.key] ?? '')].join(';'));
+  });
+
+  const text = '\uFEFF' + rows.join('\n');
+
+  if (dl) {
+    dl.save({ filename: 'gym-daten.csv', data: text }).catch(() => {});
+    return;
+  }
+
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8;' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'gym-daten.csv';
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]');
+  if (!b) return;
+
+  const a = b.dataset.a;
+  const v = b.dataset.v;
+
+  switch (a) {
+    case 'theme-menu': themeOpen = !themeOpen; render(); break;
+    case 'tab': tab = v; themeOpen = false; render(); window.scrollTo(0, 0); break;
+    case 'mm': mMode = v; render(); break;
+    case 'mr': mRange = +v; render(); break;
+    case 'add': addSet(); break;
+    case 'addbody': addBodyEntry(); break;
+    case 'csv': exportCsv(); break;
+
+    case 'del':
+      confirmBox = { text: 'Diesen Trainingssatz wirklich löschen?', kind: 'set', id: b.dataset.id };
+      render();
+      break;
+
+    case 'delbody':
+      confirmBox = { text: 'Alle Messwerte vom ' + fdl(b.dataset.d) + ' wirklich löschen?', kind: 'body', id: b.dataset.d };
+      render();
+      break;
+
+    case 'confirm-no':
+      confirmBox = null;
+      render();
+      break;
+
+    case 'confirm-yes':
+      if (confirmBox.kind === 'set') S.sets = S.sets.filter(s => String(s.id) !== confirmBox.id);
+      if (confirmBox.kind === 'body') S.body = S.body.filter(x => x.d !== confirmBox.id);
+      save();
+      confirmBox = null;
+      msg = '';
+      render();
+      break;
+
+    case 'newex': {
+      const name = document.getElementById('nn').value.trim();
+      if (!name || names().includes(name)) {
+        msg = 'Der Name fehlt oder existiert schon.';
+        render();
+        break;
+      }
+      S.ex.push({ n: name, m: document.getElementById('nm').value });
+      save();
+      cur = name;
+      w = '';
+      r = '';
+      msg = 'Übung hinzugefügt.';
+      render();
+      break;
+    }
+  }
+});
+
 render();
+
+// CSV-Speichern über Claude, falls die Seite dort läuft. Sonst greift der normale Download.
+try {
+  claude.use('downloads').then(d => { if (d) dl = d; }).catch(() => {});
+} catch (e) {}
 </script>
 </body>
 </html>
